@@ -3,7 +3,7 @@ import type { Ctx } from "./context.js";
 import { DOC_URL } from "./grokbot.js";
 import { describe, enrich, postWebhook, type PostResult } from "./notify.js";
 import { MAX_TRIES, type Prompter } from "./prompt.js";
-import { readSettings, setKey, writeSettings, type Settings } from "./settings.js";
+import { validWebhookUrl, readSettings, setKey, writeSettings, type Settings } from "./settings.js";
 
 export interface WebhookFlags {
   /** --url */
@@ -24,11 +24,7 @@ export interface WebhookOptions {
 const DEFAULT_TIMEOUT_MS = 5000;
 const HEADER_NAME = /^[A-Za-z0-9-]+$/;
 
-/** https://…, or http:// to this Mac only (a local test sink). */
-export function validWebhookUrl(u: string): boolean {
-  if (/^https:\/\/\S+$/.test(u)) return true;
-  return /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/\S*)?$/.test(u);
-}
+export { validWebhookUrl } from "./settings.js";
 
 /** Strips a leading `Bearer ` from a key value. */
 function stripBearer(v: string): string {
@@ -153,6 +149,7 @@ export async function setupWebhook(ctx: Ctx, flags: WebhookFlags, p: Prompter, o
       URL_QUESTION + (cur.url ? KEEP : ""),
       (x) => (!x || validWebhookUrl(x) ? undefined : "The webhook URL must start with https://."),
       say,
+      { secret: true },
     );
     if (a === undefined) {
       warn(`No valid webhook URL after ${MAX_TRIES} tries; nothing saved.`);
@@ -166,7 +163,7 @@ export async function setupWebhook(ctx: Ctx, flags: WebhookFlags, p: Prompter, o
   }
 
   // Key: a pasted header line can also give the header name.
-  let key = cur.key;
+  let key = url === cur.url ? cur.key : undefined;
   let header: string | undefined = flags.header;
   if (fromKeyFlag) {
     key = fromKeyFlag.key || undefined;
@@ -175,7 +172,7 @@ export async function setupWebhook(ctx: Ctx, flags: WebhookFlags, p: Prompter, o
     let k: { key: string; header?: string } | undefined;
     const a = await askValid(
       p,
-      cur.key ? KEY_QUESTION.replace("Enter if none", "set; Enter keeps it") : KEY_QUESTION,
+      key ? KEY_QUESTION.replace("Enter if none", "set; Enter keeps it") : KEY_QUESTION,
       (x) => {
         const r = parseKeyAnswer(x);
         if ("error" in r) return r.error;

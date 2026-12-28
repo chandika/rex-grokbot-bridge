@@ -147,7 +147,7 @@ test("T428 webhook: key and header asked with secret:true; header name shown, va
   const r = await run({ [URL_Q]: URL, [KEY_Q]: "k-secret-666", [HEADER_Q]: "X-Webhook-Key: v-secret-777" });
   assert.equal(r.p.asked.find((a) => a.q === KEY_QUESTION)?.opts.secret, true);
   assert.equal(r.p.asked.find((a) => a.q === HEADER_QUESTION)?.opts.secret, true);
-  assert.equal(r.p.asked.find((a) => a.q.includes(URL_Q))?.opts.secret, undefined);
+  assert.equal(r.p.asked.find((a) => a.q.includes(URL_Q))?.opts.secret, true);
   assert.match(r.out, /key sent as X-Webhook-Key: <key>/);
   assertNoSecrets(r.out, URL, "k-secret-666", "v-secret-777");
   assert.deepEqual([r.s.webhook.header, r.s.webhook.key], ["X-Webhook-Key", "v-secret-777"]);
@@ -221,12 +221,12 @@ test("T429 webhook flags: usage errors exit 2 and save nothing", async () => {
   }
 });
 
-test("T429 webhook flags: --yes with only --url keeps the saved key and header", async () => {
+test("T429 webhook flags: --yes with a changed --url clears the saved key", async () => {
   const f = await fakeCtx({ stdout: "{}", stderr: "", code: 0 });
   await writeSettings(f.ctx.paths.configFile, { ...DEFAULTS, webhook: { url: "https://old.example.test/x", key: "old-secret", header: "X-K" } });
   await setupWebhook(f.ctx, { url: URL, test: false }, makePrompter(true));
   const s = await readSettings(f.ctx.paths.configFile);
-  assert.deepEqual([s.webhook.url, s.webhook.key, s.webhook.header], [URL, "old-secret", "X-K"]);
+  assert.deepEqual([s.webhook.url, s.webhook.key, s.webhook.header], [URL, undefined, undefined]);
 });
 
 test("T429 cli: setup webhook --key-file - reads stdin; webhook flags on bare setup are a usage error", async () => {

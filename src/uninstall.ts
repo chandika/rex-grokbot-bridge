@@ -1,5 +1,4 @@
 import { readdir, rm } from "node:fs/promises";
-import { userInfo } from "node:os";
 import { isSandboxHome, type Ctx } from "./context.js";
 import { uninstallServices } from "./launchd.js";
 import type { Prompter } from "./prompt.js";
@@ -36,7 +35,7 @@ export async function uninstall(ctx: Ctx, flags: UninstallFlags, p: Prompter): P
     ctx.err(`❌ ${r.detail}`);
   } else if (r.status === "removed") {
     ok(`Removed the rex-grokbot-bridge block from ${paths.rexInitLua}${"backup" in r && r.backup ? ` (backup: ${r.backup})` : ""}`);
-    if (!isSandboxHome(ctx, userInfo().homedir)) await ctx.rex(["config", "reload"]);
+    if (!isSandboxHome(ctx)) await ctx.rex(["config", "reload"]);
   } else if (r.status === "check-failed") {
     failed = true;
     ctx.err(`❌ rex config check failed after removing our block; restored ${paths.rexInitLua}.\n${r.detail}`);

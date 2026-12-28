@@ -61,6 +61,7 @@ interface ServeHandler {
 }
 
 type ServeStatus = {
+  AllowFunnel?: Record<string, boolean>;
   TCP?: Record<string, { HTTPS?: boolean; HTTP?: boolean; TCPForward?: string; [k: string]: unknown }>;
   Web?: Record<string, { Handlers?: Record<string, ServeHandler> }>;
 };
@@ -78,9 +79,16 @@ async function readServeStatus(ts: Runner): Promise<ServeStatus | { unknown: str
   const r = await ts(["serve", "status", "--json"], { timeoutMs: 10_000 }).catch((e: Error) => e);
   if (r instanceof Error) return { unknown: r.message };
   if (r.code !== 0) return { unknown: (r.stderr || r.stdout).trim() || `exit ${r.code}` };
+  const raw = r.stdout.trim();
+  // Require independent confirmation before treating an empty/null response as unused.
+  if (!raw || raw === "null" || /^no serve config[.]?$/i.test(raw)) {
+    const plain = await ts(["serve", "status"], { timeoutMs: 10_000 }).catch(() => null);
+    if (plain?.code === 0 && /^no serve config[.]?$/i.test((plain.stdout.trim() || plain.stderr.trim()))) return {};
+    return { unknown: "empty Serve status could not be confirmed" };
+  }
   let j: unknown;
   try {
-    j = JSON.parse(r.stdout.trim() || "{}");
+    j = JSON.parse(raw);
   } catch {
     return { unknown: "unparsable `tailscale serve status --json` output" };
   }
@@ -105,11 +113,15 @@ function sitesOn(st: ServeStatus, port: number) {
 export async function portTarget(ts: Runner, servePort: number): Promise<ServeTarget> {
   const st = await readServeStatus(ts);
   if ("unknown" in st) return { kind: "unknown", reason: st.unknown };
+  if (Object.entries(st.AllowFunnel ?? {}).some(([host, enabled]) => enabled && host.endsWith(`:${servePort}`))) {
+    return { kind: "occupied", target: "public Tailscale Funnel" };
+  }
   const tcp = st.TCP?.[String(servePort)];
   if (tcp && typeof tcp === "object" && typeof tcp.TCPForward === "string") return { kind: "occupied", target: `a TCP forward to ${tcp.TCPForward}` };
-  const handlers = sitesOn(st, servePort).flatMap((h) => Object.entries(h));
+  const sites = sitesOn(st, servePort);
+  const handlers = sites.flatMap((h) => Object.entries(h));
   if (!handlers.length) {
-    if (tcp && typeof tcp === "object" && !tcp.HTTPS && Object.keys(tcp).length) return { kind: "occupied", target: "a non-HTTPS listener" };
+    if (tcp || sites.length) return { kind: "occupied", target: "an existing listener" };
     return { kind: "absent" };
   }
   if (handlers.length === 1 && handlers[0]![0] === "/") {
@@ -118,6 +130,18 @@ export async function portTarget(ts: Runner, servePort: number): Promise<ServeTa
     return { kind: "occupied", target, root: true };
   }
   return { kind: "occupied", target: handlers.map(([path, h]) => `${path} → ${describeHandler(h)}`).join(", ") };
+}
+
+/** First install only. Never replace an existing listener, even when it looks familiar. */
+export async function firstFreeServePort(ts: Runner): Promise<number> {
+  for (const port of [8443, 10000, 9443, 10443]) {
+    const target = await portTarget(ts, port);
+    if (target.kind === "unknown") {
+      throw new Error(`Cannot read Tailscale Serve status (${target.reason}). Run tailscale serve status --json.`);
+    }
+    if (target.kind === "absent") return port;
+  }
+  throw new Error("Tailscale Serve ports 8443, 10000, 9443 and 10443 are occupied. No mappings changed.");
 }
 
 /** True when the slot already proxies to `desired` (and nothing else). */

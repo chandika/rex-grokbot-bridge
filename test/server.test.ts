@@ -299,7 +299,7 @@ test("watch/unshare/list_shared round-trip preserves the file", async () => {
   await client.close();
 });
 
-test("audit log records calls, truncates text, never contains the token", async () => {
+test("audit log records calls, omits text, never contains the token", async () => {
   const client = await connect(bridge.url);
   await call(client, "send_message", { block_id: B2, session_id: S1, text: "y".repeat(1000) });
   await client.close();
@@ -308,12 +308,12 @@ test("audit log records calls, truncates text, never contains the token", async 
   const last = JSON.parse(log.trim().split("\n").at(-1)!);
   assert.equal(last.tool, "send_message");
   assert.equal(last.ok, true);
-  assert.ok(last.args.text.length < 220);
+  assert.equal(last.args.text, undefined);
   assert.equal(typeof last.duration_ms, "number");
   assert.ok(last.timestamp);
 });
 
-test("audit log records failed calls with ok=false and the error", async () => {
+test("audit log records failed calls with ok=false without raw errors", async () => {
   const client = await connect(bridge.url);
   const missing = "block:01a1a7e9-ffff-7000-8000-fffffffffff0";
   const r = await call(client, "close_pane", { block_id: missing });
@@ -322,11 +322,11 @@ test("audit log records failed calls with ok=false and the error", async () => {
   const last = JSON.parse((await readFile(bridge.auditPath, "utf8")).trim().split("\n").at(-1)!);
   assert.equal(last.tool, "close_pane");
   assert.equal(last.ok, false);
-  assert.match(last.error, /not found in any session/);
+  assert.equal(last.error, undefined);
   assert.equal(last.args.block_id, missing);
 });
 
-test("audit log truncates array args (custom command argv)", async () => {
+test("audit log omits array args (custom command argv)", async () => {
   const client = await connect(bridge.url);
   const command = ["sh", "-c", "z".repeat(1000), ...Array.from({ length: 30 }, (_, i) => `a${i}`)];
   const r = await call(client, "spawn_agent", { agent: "custom", cwd: "/tmp", session_id: S1, command, share: false });
@@ -334,9 +334,7 @@ test("audit log truncates array args (custom command argv)", async () => {
   await client.close();
   const last = JSON.parse((await readFile(bridge.auditPath, "utf8")).trim().split("\n").at(-1)!);
   assert.equal(last.tool, "spawn_agent");
-  assert.equal(last.args.command.length, 21, "20 items + overflow marker");
-  assert.ok(last.args.command[2].length < 220);
-  assert.match(last.args.command[20], /\+13 more/);
+  assert.equal(last.args.command, undefined);
   // the real call still got the full argv
   assert.equal(bridge.fake.callsOf("run").at(-1)!.args.at(-1), "a29");
 });
@@ -356,4 +354,8 @@ test("a failing rex call surfaces as a tool error with rex's message", async () 
   } finally {
     await b.close();
   }
+});
+
+test("rejects browser origins even with a valid token", async () => {
+  assert.equal((await post({ origin: "https://example.test", authorization: "Bearer " + TOKEN })).status, 403);
 });

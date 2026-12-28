@@ -25,11 +25,13 @@ export async function loadConfig(env: NodeJS.ProcessEnv = process.env): Promise<
   const paths = resolvePaths(env);
   const s = await readSettings(paths.configFile);
   const envMode = env.REX_BRIDGE_MODE;
-  if (envMode && envMode !== "shared" && envMode !== "all") {
+  if (envMode !== undefined && envMode !== "shared" && envMode !== "all") {
     throw new Error(`REX_BRIDGE_MODE must be shared or all, got ${envMode}`);
   }
+  const host = env.REX_BRIDGE_HOST || s.host;
+  if (host !== "127.0.0.1") throw new Error("bridge host must be 127.0.0.1");
   return {
-    host: env.REX_BRIDGE_HOST || s.host,
+    host,
     port: env.REX_BRIDGE_PORT ? parsePort(env.REX_BRIDGE_PORT, "REX_BRIDGE_PORT") : s.port,
     paths,
     tokenFile: paths.tokenFile,

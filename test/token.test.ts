@@ -38,12 +38,11 @@ test("tokenMatches and bearer parsing", () => {
   assert.equal(bearer(undefined), null);
 });
 
-test("audit redaction truncates long strings to 200 chars", () => {
+test("audit redaction omits free text and unknown fields", () => {
   const r = redactArgs({ text: "x".repeat(500), block_id: "block:1", n: 3 });
-  assert.equal((r.text as string).startsWith("x".repeat(200)), true);
-  assert.ok((r.text as string).length < 220);
+  assert.equal(r.text, undefined);
   assert.equal(r.block_id, "block:1");
-  assert.equal(r.n, 3);
+  assert.equal(r.n, undefined);
 });
 
 test("audit write failure is reported, never thrown", async () => {
