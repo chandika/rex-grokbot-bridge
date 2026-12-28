@@ -43,8 +43,9 @@ test("loadConfig: defaults, config.json, then env overrides; mode re-read per ca
   await writeFile(cfgFile, JSON.stringify({ port: 7411, mode: "shared" }));
   assert.equal(await f.getMode(), "shared", "mode is read per call");
 
-  const e = await loadConfig({ HOME: home, REX_BRIDGE_HOST: "100.64.0.1", REX_BRIDGE_PORT: "8123", REX_BIN: "/opt/rex" });
-  assert.deepEqual([e.host, e.port, e.rexBin], ["100.64.0.1", 8123, "/opt/rex"]);
+  await assert.rejects(loadConfig({ HOME: home, REX_BRIDGE_HOST: "0.0.0.0" }), /127.0.0.1/);
+  const e = await loadConfig({ HOME: home, REX_BRIDGE_HOST: "127.0.0.1", REX_BRIDGE_PORT: "8123", REX_BIN: "/opt/rex" });
+  assert.deepEqual([e.host, e.port, e.rexBin], ["127.0.0.1", 8123, "/opt/rex"]);
   for (const p of ["abc", "0", "70000", "80.5"]) {
     await assert.rejects(loadConfig({ HOME: home, REX_BRIDGE_PORT: p }), /REX_BRIDGE_PORT/);
   }

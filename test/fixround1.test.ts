@@ -73,13 +73,12 @@ test("K1 shared mode: unsharing during an in-flight spawn into an existing sessi
   }
 });
 
-test("K1: a new session is auto-shared in shared mode; all mode keeps share=true adding", async () => {
+test("K1: a new session is refused in shared mode; all mode keeps share=true adding", async () => {
   const dir = await tempDir();
   const watch = new ShareFile(join(dir, "shared"));
   const shared = makeOps(dir, new FakeRex().runner, async () => "shared");
-  const n = await shared.spawnAgent({ agent: "shell", cwd: dir, new_session_label: "x", share: false });
-  assert.equal(n.shared, true);
-  assert.deepEqual(await watch.list(), [n.session_id]);
+  await assert.rejects(shared.spawnAgent({ agent: "shell", cwd: dir, new_session_label: "x", share: false }), /existing shared session/);
+  assert.deepEqual(await watch.list(), []);
 
   const full = makeOps(dir, new FakeRex().runner, async () => "all");
   const r = await full.spawnAgent({ agent: "shell", cwd: dir, session_id: S2, share: true });
@@ -232,7 +231,7 @@ test("K2: portTarget is tri-state: absent / occupied (any handler) / unknown", a
     return res;
   };
   assert.deepEqual(await portTarget(r(ok("{}")), 8443), { kind: "absent" });
-  assert.deepEqual(await portTarget(r(ok("")), 8443), { kind: "absent" });
+  assert.equal((await portTarget(r(ok("")), 8443)).kind, "unknown", "empty output alone cannot prove a port is free");
   assert.deepEqual(await portTarget(r(status({ Proxy: "http://127.0.0.1:7400/" })), 9443), { kind: "absent" });
   assert.deepEqual(await portTarget(r(status({ Proxy: "http://127.0.0.1:7400/" })), 8443), {
     kind: "occupied",

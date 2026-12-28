@@ -48,6 +48,7 @@ for (const c of CASES) {
         assert.match(other.text, /rex-grokbot share add/);
       } else {
         assert.equal(other.isError, false, `${c.tool} unshared: ${other.text}`);
+        if (c.tool === "list_agents") assert.deepEqual(other.json.sessions, []);
       }
       await client.close();
     } finally {
@@ -106,13 +107,13 @@ test("shared mode: share_session is refused (only the person shares); all mode a
   }
 });
 
-test("shared mode: spawn_agent into a new session auto-watches it even with share=false", async () => {
+test("shared mode: spawn_agent into a new session is refused before invoking Rex", async () => {
   const b = await startBridge(new FakeRex(), "shared");
   const client = await connect(b.url);
   const r = await call(client, "spawn_agent", { agent: "shell", cwd: "/tmp", new_session_label: "fresh", share: false });
-  assert.equal(r.isError, false, r.text);
-  assert.equal(r.json.shared, true);
-  assert.ok((await readFile(b.watchPath, "utf8")).includes(NEW_SESSION));
+  assert.equal(r.isError, true, r.text);
+  assert.equal(b.fake.callsOf("new").length, 0);
+  assert.ok(!(await readFile(b.watchPath, "utf8")).includes(NEW_SESSION));
   await client.close();
   await b.close();
 });

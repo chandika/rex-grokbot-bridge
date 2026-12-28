@@ -29,11 +29,11 @@ Run `rex-grokbot --help`, or `rex-grokbot help <command>` / `rex-grokbot <comman
 
 | Tool | Args | Does |
 |---|---|---|
-| `list_agents` | `session?` | Sessions → panes: ids, labels, foreground process, program status (`state`, `kind`, `app`, `msg`), `shared` (session: on the list; pane: the pane or its session is) |
+| `list_agents` | `session?` | Visible sessions → visible panes: ids, labels, foreground process, program status (`state`, `kind`, `app`, `msg`), `shared` (session: on the list; pane: the pane or its session is) |
 | `read_pane` | `block_id`, `session_id?`, `lines=80` | Tail of the pane's screen and scrollback (untrusted text) |
 | `send_message` | `block_id`, `session_id?`, `text`, `submit=true`, `require_idle=false` | Pastes text, then Enter |
 | `send_keys` | `block_id`, `session_id?`, `keys[]` | e.g. `["escape"]`, `["ctrl+c"]`, `["1","enter"]` |
-| `spawn_agent` | `agent`, `cwd`, `prompt?`, `session_id?` \| `new_session_label?`, `label?`, `command?`, `share=true` | New tab in a session, or a new session (`share` applies in all mode; in shared mode only a new session is added) |
+| `spawn_agent` | `agent`, `cwd`, `prompt?`, `session_id?` \| `new_session_label?`, `label?`, `command?`, `share=true` | New tab in a shared session. Creating a session and using `share` require all mode. |
 | `wait_for_status` | `block_id`, `session_id?`, `states`, `timeout_s=120` | Polls program status |
 | `close_pane` / `close_session` | ids | Close a pane / kill a session (and drop them from the share list) |
 | `share_session` / `unshare_session` | `session_id` | Edit the share list: a whole session (`share_session` only in all mode) |

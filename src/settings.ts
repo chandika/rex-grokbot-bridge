@@ -2,6 +2,17 @@ import { chmod, mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { atomicWrite } from "./share.js";
 
+export function validWebhookUrl(value: string): boolean {
+  if (!/^https?:\/\/[^\s\\]+$/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return !url.username && !url.password &&
+      (url.protocol === "https:" || ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname));
+  } catch {
+    return false;
+  }
+}
+
 export const MODES = ["shared", "all"] as const;
 export type Mode = (typeof MODES)[number];
 
@@ -45,7 +56,7 @@ export async function readSettings(path: string): Promise<Settings> {
   try {
     raw = JSON.parse(await readFile(path, "utf8")) as Partial<Settings>;
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw new Error(`cannot read ${path}: ${(e as Error).message}`);
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw new Error(`cannot read ${path}: invalid or inaccessible configuration`);
   }
   const s: Settings = { ...DEFAULTS, ...raw, webhook: { ...(raw.webhook ?? {}) } };
   if (!MODES.includes(s.mode)) s.mode = DEFAULTS.mode;
@@ -93,6 +104,7 @@ export function setKey(s: Settings, key: Key, value: string): Settings {
       break;
     }
     case "host":
+      if (value !== "127.0.0.1") throw new Error("host must be 127.0.0.1");
       out.host = value;
       break;
     case "servePort": {
@@ -104,7 +116,8 @@ export function setKey(s: Settings, key: Key, value: string): Settings {
       break;
     }
     case "webhook.url":
-      if (value && !/^https?:\/\//.test(value)) throw new Error("webhook.url must start with https:// or http://");
+      if (value && !validWebhookUrl(value)) throw new Error("webhook.url requires https:// or local HTTP");
+      if (value !== s.webhook.url) delete out.webhook.key;
       out.webhook.url = value || undefined;
       break;
     case "webhook.key":

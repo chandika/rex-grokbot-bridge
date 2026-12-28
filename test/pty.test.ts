@@ -91,7 +91,7 @@ test("T429 pty: setup webhook — key questions visible, typed and pasted keys n
     }
     assert.equal(count(r.output, "test-key-123"), 0, "typed key never echoed");
     assert.equal(count(r.output, "pasted-key-456"), 0, "pasted header-line key never echoed");
-    assert.equal(count(r.output, s.url), 1, "the URL appears only where it was typed (terminal echo), never in our output");
+    assert.equal(count(r.output, s.url), 0, "the URL stays hidden while typed");
     assert.match(r.output, /key sent as X-Webhook-Key: <key>/);
     assert.match(r.output, /✅ Test sent: HTTP 200/);
     assert.ok(r.echo && r.icanon, "terminal echo/canonical mode restored after the hidden prompts");

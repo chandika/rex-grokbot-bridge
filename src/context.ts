@@ -1,3 +1,4 @@
+import { userInfo } from "node:os";
 import { existsSync } from "node:fs";
 import { cliEntry, packageRoot, resolvePaths, which, type Paths } from "./paths.js";
 import { spawnRunner, type Runner } from "./rex.js";
@@ -71,6 +72,11 @@ export function isEphemeralInstall(pkgRoot: string): boolean {
  * True when HOME is not the account's real home (a sandbox): the running Rex server reads the real
  * init.lua, so reloading it would not pick up our changes.
  */
-export function isSandboxHome(ctx: Ctx, realHome: string): boolean {
-  return ctx.paths.home !== realHome;
+export function isSandboxHome(ctx: Ctx): boolean {
+  try {
+    return ctx.paths.home !== (ctx.realHome ?? userInfo().homedir);
+  } catch {
+    // An unavailable account lookup must never trigger a live Rex reload.
+    return true;
+  }
 }

@@ -39,6 +39,12 @@ rex-grokbot setup
 
 This installs the latest release; `npm i -g rex-grokbot-bridge@0.7.3` pins one.
 
+### First install from a patched checkout
+
+From the repository root in a logged-in macOS terminal, run `sh scripts/setup-local.sh`. This checks Rex, launchd, Tailscale and npm advisories before installing locked dependencies, building and testing. It checks Tailscale ports 8443, 10000, 9443 and 10443 in order and selects the first free one. If the audit, installation, build and tests already passed and port selection stopped setup, run `sh scripts/setup-local.sh --resume` with that tested build. It links the CLI to this checkout, installs the Rex palette and login services in shared mode, skips optional agent skills and prompts before configuring Tailscale Serve. Keep this checkout in place and on the patched branch while the services use it.
+
+Use the local [Grok Bot instructions](grok-bot.md) for connector and webhook setup. Start with a single disposable pane. If setup stops after linking, use `rex-grokbot doctor` to check what remains.
+
 ### From source
 
 ```sh
@@ -71,7 +77,7 @@ rex-grokbot setup webhook             # asks for the URL, the key (hidden) and t
 rex-grokbot doctor --test-webhook     # the bot replies "rex-grokbot-bridge webhook OK"
 ```
 
-Webhook keys for `Authorization` are sent as `Bearer <key>`; any other header gets the raw key. The key prompt accepts a pasted header line and drops a leading `Bearer `. The URL and key are never printed.
+Webhook keys for `Authorization` are sent as `Bearer <key>`; any other header gets the raw key. Both URL and key prompts hide the input. Changing the URL clears the old key. Redirects are rejected. The key prompt accepts a pasted header line and drops a leading `Bearer `. The URL and key are never printed.
 
 ### Non-interactive
 

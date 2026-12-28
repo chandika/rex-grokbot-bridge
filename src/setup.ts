@@ -1,5 +1,4 @@
 import { existsSync } from "node:fs";
-import { userInfo } from "node:os";
 import { join } from "node:path";
 import { isEphemeralInstall, isSandboxHome, type Ctx } from "./context.js";
 import { DOC_RAW_URL, DOC_URL } from "./grokbot.js";
@@ -48,8 +47,7 @@ const SECTION_TITLES: Record<Part, string> = {
 const MODE_HELP = `Powers for the bot:
   shared  (recommended) the bot can only read, type into, and close what you share with it: one pane
           or a whole session at a time (palette "Bot: Share / Unshare This Pane" / "... This Session",
-          or \`rex-grokbot share add <block|session>\`), plus new sessions it spawns. It can list every
-          session.
+          or \`rex-grokbot share add <block|session>\`). New sessions require all mode.
   all     the bot can drive every Rex session on this Mac.`;
 
 /** One printer per run: numbered section headers, and ✅/⚠️/❌ lines with an optional fix line. */
@@ -143,7 +141,7 @@ async function rexSection(ctx: Ctx, out: Printer): Promise<void> {
     out.ok(`Palette actions ${r.status === "unchanged" ? "already in" : "added to"} ${paths.rexInitLua}${r.backup ? ` (backup: ${r.backup})` : ""}`);
     // Always reload, also when the block is unchanged: it dofile's the package's Lua, whose content
     // changes on an upgrade while the block itself doesn't.
-    if (isSandboxHome(ctx, ctx.realHome ?? userInfo().homedir)) {
+    if (isSandboxHome(ctx)) {
       out.note("(HOME is not your account's home, so the running Rex server was not reloaded.)");
     } else {
       // A reload that throws (timeout, spawn failure) is a warning like a non-zero exit; setup carries on.

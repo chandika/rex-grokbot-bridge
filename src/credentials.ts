@@ -47,6 +47,10 @@ export async function urlCommand(ctx: Ctx): Promise<number> {
     return 1;
   }
   const target = await portTarget(ctx.tailscale, s.servePort);
+  if (target.kind === "occupied" && target.target === "public Tailscale Funnel") {
+    ctx.err("rex-grokbot: public Funnel detected on the bridge port. Disable it before connecting.");
+    return 1;
+  }
   if (target.kind === "unknown") {
     ctx.err(`rex-grokbot: warning: couldn't confirm that Tailscale Serve maps port ${s.servePort} to the bridge (${target.reason}).\n  fix: rex-grokbot doctor`);
   } else if (!servesDesired(target, `http://127.0.0.1:${s.port}`)) {

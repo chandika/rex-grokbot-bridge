@@ -9,26 +9,12 @@ export interface AuditEntry {
   duration_ms: number;
 }
 
-const MAX_TEXT = 200;
-const MAX_ITEMS = 20;
-
-function truncate(s: string): string {
-  return s.length > MAX_TEXT ? s.slice(0, MAX_TEXT) + `…(+${s.length - MAX_TEXT})` : s;
-}
-
-/**
- * Copy of args safe to log: long strings (message text, prompts) are truncated, and so are arrays
- * (e.g. a custom command argv): each element is truncated, and at most 20 elements are kept.
- */
+/** Keep only validated target IDs. Free text, key sequences and errors may contain secrets. */
 export function redactArgs(args: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(args ?? {})) {
-    if (typeof v === "string") out[k] = truncate(v);
-    else if (Array.isArray(v)) {
-      const items = v.slice(0, MAX_ITEMS).map((x) => (typeof x === "string" ? truncate(x) : x));
-      if (v.length > MAX_ITEMS) items.push(`…(+${v.length - MAX_ITEMS} more)`);
-      out[k] = items;
-    } else out[k] = v;
+  for (const key of ["block_id", "session_id"]) {
+    const id = args[key];
+    if (typeof id === "string" && /^(block|session):[a-f0-9-]+$/.test(id)) out[key] = id;
   }
   return out;
 }
@@ -41,7 +27,7 @@ export class AuditLog {
     try {
       this.ready ??= mkdir(dirname(this.path), { recursive: true, mode: 0o700 });
       await this.ready;
-      const line = JSON.stringify({ timestamp: new Date().toISOString(), ...entry, args: redactArgs(entry.args) });
+      const line = JSON.stringify({ timestamp: new Date().toISOString(), tool: entry.tool, ok: entry.ok, duration_ms: entry.duration_ms, args: redactArgs(entry.args) });
       await appendFile(this.path, line + "\n", { mode: 0o600 });
     } catch (e) {
       console.error(`audit log write failed: ${(e as Error).message}`);

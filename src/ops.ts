@@ -152,16 +152,20 @@ export class Ops {
   }
 
   async listAgents(filterSession?: string): Promise<{ sessions: SessionInfo[] }> {
-    const [all, shared] = await Promise.all([this.rex.sessions(), this.shares.list()]);
+    const limited = (await this.mode()) === "shared";
+    const shared = await this.shares.list();
+    if (limited && !shared.length) return { sessions: [] };
+    const all = await this.rex.sessions();
     const sessions = filterSession
       ? all.filter((s) => s.session_id === filterSession || s.label === filterSession)
       : all;
-    if (filterSession && sessions.length === 0) throw new BridgeError(`session ${filterSession} not found`);
+    if (!limited && filterSession && sessions.length === 0) throw new BridgeError(`session ${filterSession} not found`);
     const result = await mapLimit(sessions, 4, async (s): Promise<SessionInfo> => {
-      const [blocks, windows] = await Promise.all([
+      const [candidates, windows] = await Promise.all([
         this.rex.blocks(s.session_id).catch(() => []),
         this.rex.windowLabels(s.session_id).catch(() => new Map<string, string>()),
       ]);
+      const blocks = limited ? candidates.filter((b) => covers(shared, s.session_id, b.block_id)) : candidates;
       const panes = await mapLimit(blocks, 8, async (b): Promise<PaneInfo> => {
         const [process, status] = await Promise.all([
           orNull(this.rex.process(s.session_id, b.block_id)),
@@ -179,7 +183,7 @@ export class Ops {
       });
       return { session_id: s.session_id, session_label: s.label, shared: shared.includes(s.session_id), panes };
     });
-    return { sessions: result };
+    return { sessions: limited ? result.filter((s) => s.shared || s.panes.length > 0) : result };
   }
 
   async readPane(blockId: string, sessionId: string | undefined, lines: number) {
@@ -239,6 +243,7 @@ export class Ops {
       throw new BridgeError("give session_id (new tab in that session) or new_session_label (new session)");
     }
     const sharedMode = (await this.mode()) === "shared";
+    if (sharedMode && !opts.session_id) throw new BridgeError("spawn_agent requires an existing shared session in shared mode");
     if (opts.session_id) await this.gateSession("spawn_agent", opts.session_id);
     const cwd = expandHome(opts.cwd);
     if (!isAbsolute(cwd)) throw new BridgeError(`cwd must be an absolute path (or start with ~): ${opts.cwd}`);
@@ -256,16 +261,7 @@ export class Ops {
       if (opts.label) await this.rex.renameBlock(res.session_id, res.block_id, opts.label);
     }
     let shared: boolean;
-    if (sharedMode) {
-      // Only a session the bot just created is added (or it could not reach its own agent). An existing
-      // session is never (re-)added: the human may have unshared it while the spawn was in flight.
-      if (opts.new_session_label) {
-        await this.shares.add(res.session_id);
-        shared = true;
-      } else {
-        shared = (await this.shares.sessions()).includes(res.session_id);
-      }
-    } else if (opts.share) {
+    if (!sharedMode && opts.share) {
       await this.shares.add(res.session_id);
       shared = true;
     } else {

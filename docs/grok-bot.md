@@ -170,7 +170,7 @@ Use the Rex MCP connector for coding agents in Rex on the person's Mac.
 - The person shares a whole session (every pane in it) or a single pane (only that pane) with you.
 - Shared session: its panes notify you, and you may read/drive them, close the session, and spawn tabs into it.
 - Shared pane only: that pane notifies you and you may read/drive/close it; its sibling panes are off limits, and session-level actions (close_session, spawn_agent into that session) are refused.
-- Listing other sessions (labels, short status) is not being notified about them, and gives no right to read or drive them.
+- In shared mode, hidden sessions do not appear in listings. Ask the person to share a specific target if needed.
 - Agents can message you with `rex-grokbot say` only from a shared pane or a pane in a shared session.
 
 ## Before acting
@@ -186,7 +186,7 @@ Use the Rex MCP connector for coding agents in Rex on the person's Mac.
 - Steer an authorized task: `read_pane`, then `send_message` or `send_keys` only within what they already asked for this session.
 - Permission prompts: approve only if command, cwd, and effects are visible and in-scope. Never always-allow / don't-ask-again. Never approve delete, git push/merge, deploy, spend, credentials, network, or installs without an explicit yes for that action.
 - Auth prompts: tell the person what is needed; never type credentials into a pane.
-- Spawn: `spawn_agent` only when they asked to start one; set agent, cwd and prompt from their ask; use `new_session_label` for a new session, or `session_id` for a session that is shared (a shared pane in it is not enough). In shared mode a new session is always shared and `share` is ignored; in all mode `share` defaults to true.
+- Spawn: `spawn_agent` only when they asked to start one; set agent, cwd and prompt from their ask; use `new_session_label` for a new session, or `session_id` for a session that is shared (a shared pane in it is not enough). In shared mode only an existing shared session is allowed and `share` is ignored; in all mode `share` defaults to true.
 - Wait: `wait_for_status` (default states done, blocked, error, idle; `timeout_s` default 120) when you need the agent settled before the next step.
 - Close: `close_pane` / `close_session` only when they ask.
 
@@ -200,7 +200,7 @@ Confirm to them: connector connected, routine live, `rex-usage` saved.
 
 ## Modes (tell them once)
 
-- `shared` (default): you can list all sessions; read/drive only shared panes and panes in shared sessions (plus new sessions you spawn). Session-level actions need the session itself shared.
+- `shared` (default): list and drive only shared panes and panes in shared sessions. Session-level actions need the session itself shared.
 - `all`: token holder can drive every session. Never recommend as troubleshooting.
 
 ## If something breaks

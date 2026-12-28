@@ -116,7 +116,7 @@ test("list_agents marks a shared pane, list_shared and bridge_status report both
   assert.equal(s1.shared, false, "the session itself is not shared");
   assert.deepEqual(
     s1.panes.map((p: { block_id: string; shared: boolean }) => [p.block_id, p.shared]),
-    [[B1, true], [B2, false]],
+    [[B1, true]],
   );
   assert.deepEqual((await call(client, "list_shared")).json.panes, [B1]);
   assert.deepEqual((await call(client, "list_shared")).json.sessions, []);

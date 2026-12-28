@@ -361,3 +361,15 @@ test("launchd uninstall: only boots out services whose plist is in this HOME", a
   assert.deepEqual(calls.map((c) => c[0]), ["bootout", "bootout"]);
   await assert.rejects(stat(join(home, `Library/LaunchAgents/${LABELS.bridge}.plist`)));
 });
+
+test("webhooks refuse remote HTTP, redirects and key reuse on destination change", async () => {
+  assert.throws(() => setKey(DEFAULTS, "webhook.url", "http://example.test/"), /https/);
+  const old = { ...DEFAULTS, webhook: { url: "https://example.test/a", key: "fake" } };
+  assert.equal(setKey(old, "webhook.url", "https://example.test/b").webhook.key, undefined);
+  let redirect;
+  await postWebhook(old.webhook, {}, { fetch: async (_, init) => {
+    redirect = init?.redirect;
+    return new Response(null);
+  } });
+  assert.equal(redirect, "error");
+});

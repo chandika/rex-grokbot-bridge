@@ -1,7 +1,7 @@
 import { appendFile, mkdir } from "node:fs/promises";
 import { hostname } from "node:os";
 import { dirname } from "node:path";
-import type { Settings } from "./settings.js";
+import { validWebhookUrl, type Settings } from "./settings.js";
 
 const MAX_CHARS = 2000;
 
@@ -45,16 +45,19 @@ export async function postWebhook(
   let result: PostResult;
   if (!webhook.url) {
     result = { ok: false, status: 0, reason: "not configured" };
+  } else if (!validWebhookUrl(webhook.url)) {
+    result = { ok: false, status: 0, reason: "invalid webhook URL" };
   } else {
     const f = opts.fetch ?? fetch;
     try {
       const res = await f(webhook.url, {
         method: "POST",
+        redirect: "error",
         headers: { "content-type": "application/json", ...authHeaders(webhook) },
         body: JSON.stringify(payload),
         signal: AbortSignal.timeout(opts.timeoutMs ?? 5000),
       });
-      await res.arrayBuffer().catch(() => {});
+      await res.body?.cancel().catch(() => {});
       result = { ok: res.ok, status: res.status };
     } catch (e) {
       const err = e as Error & { cause?: { code?: string } };

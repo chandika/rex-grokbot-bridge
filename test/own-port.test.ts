@@ -260,3 +260,30 @@ test("T431 doctor: another app on our port → fail, fix is to pick another serv
   assert.match(c("serve")!.fix!, /rex-grokbot config set servePort/);
   assert.equal(c("oauth_discovery"), undefined);
 });
+
+test("a public Funnel takes precedence over a matching local proxy", async () => {
+  const { portTarget } = await import("../src/tailscale.js");
+  const host = "mac.example.test:8443";
+  const stdout = JSON.stringify({
+    AllowFunnel: { [host]: true },
+    Web: { [host]: { Handlers: { "/": { Proxy: "http://127.0.0.1:7400" } } } },
+  });
+  assert.deepEqual(await portTarget(async () => ({ code: 0, stdout, stderr: "" }), 8443),
+    { kind: "occupied", target: "public Tailscale Funnel" });
+});
+
+test("first install skips occupied ports, Funnel and standalone listeners", async () => {
+  const { firstFreeServePort } = await import("../src/tailscale.js");
+  assert.equal(await firstFreeServePort(async () => ok("{}")), 8443);
+  assert.equal(await firstFreeServePort(async () => serveStatus(null, { "/": T3 })), 10000);
+  const full = { TCP: { 8443: { HTTPS: true }, 9443: { TCPForward: "localhost:22" } },
+    AllowFunnel: { "mac.tail.ts.net:10000": true } };
+  assert.equal(await firstFreeServePort(async () => ok(JSON.stringify(full))), 10443);
+  await assert.rejects(firstFreeServePort(async () => ok("invalid")), /Cannot read/);
+});
+
+test("first install corroborates null status with plain output", async () => {
+  const { firstFreeServePort } = await import("../src/tailscale.js");
+  await assert.rejects(firstFreeServePort(async () => ok("null")), /could not be confirmed/);
+  assert.equal(await firstFreeServePort(async (args) => ok(args.includes("--json") ? "null" : "No serve config")), 8443);
+});

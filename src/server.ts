@@ -33,13 +33,17 @@ export function createBridgeHttpServer(opts: HttpOptions): Server {
       else res.end();
     }
   });
-  // wait_for_status may legitimately hold a request for up to 600s.
-  server.requestTimeout = 0;
+  // Bounds request upload time, including chunked bodies. Long status responses remain possible.
+  server.requestTimeout = 30_000;
   server.headersTimeout = 30_000;
   return server;
 }
 
 async function handle(req: IncomingMessage, res: ServerResponse, opts: HttpOptions) {
+  if (req.headers.origin !== undefined) {
+    sendJson(res, 403, { error: "browser requests forbidden" });
+    return;
+  }
   const path = new URL(req.url ?? "/", "http://localhost").pathname.replace(/\/+$/, "");
 
   // Before the suffix matches: /.well-known/oauth-protected-resource/mcp ends with /mcp.

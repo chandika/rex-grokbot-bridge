@@ -62,7 +62,7 @@ export function buildMcpServer(ops: Ops, audit: AuditLog): McpServer {
     "list_agents",
     {
       description:
-        "List every Rex session and its panes: session/block/window ids and labels, foreground process (name, cwd), " +
+        "List visible Rex sessions and panes (only shared targets in shared mode): session/block/window ids and labels, foreground process (name, cwd), " +
         "program status reported by the agent (state working|blocked|done|error|idle, kind permission|question|auth, app, msg) " +
         "and whether the session (session.shared) or the pane (pane.shared: the pane or its session is on the list) is on " +
         "the share list. Panes whose program does not report status have status=null; " +
@@ -134,7 +134,7 @@ export function buildMcpServer(ops: Ops, audit: AuditLog): McpServer {
         "existing session, or new_session_label to create a new session. With share=true (default) the session is " +
         "added to the share list so status changes are pushed to the coordinator. Returns session_id and block_id. " +
         "In shared mode (see bridge_status) session_id must be a shared session (a shared pane in it is not enough), " +
-        "a new session is always shared, and share is ignored (the bot never adds an existing session to the list).",
+        "new sessions are forbidden, and share is ignored (the bot never adds an existing session to the list).",
       inputSchema: {
         agent: z.enum(AGENTS),
         cwd: z.string().min(1).describe("Absolute directory (or ~/...)"),
